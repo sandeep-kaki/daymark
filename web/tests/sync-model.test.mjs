@@ -21,5 +21,5 @@ test('conflicting edits or delete versus edit require a choice',()=>{
 test('Unicode survives a multi-document round trip',()=>{
  let state=emptyState();
  for(let i=0;i<18;i++)state=applyCommand(state,{type:'note.save',kind:'entry',body:'🌅'.repeat(9000)});
- const parts=encodeParts(state);assert(parts.length>1);assert(equivalent(state,decodeParts(parts)));assert(parts.every(p=>Buffer.byteLength(p)<500000));
+ const parts=encodeParts(state);assert(parts.length>1);assert(equivalent(state,decodeParts(parts)));assert(parts.every(p=>Buffer.byteLength(p)<=120000));
 });

@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit;color:var(--ink)}button,a,input,select
 
 main {margin-left:0}
 header {background:var(--paper)}
-.masthead,.account-tools,.today-footer,.priority-copy>small,.companion-setting {display:flex;align-items:center;gap:.75rem}
+.masthead,.account-tools,.priority-copy>small,.companion-setting {display:flex;align-items:center;gap:.75rem}
 .wordmark {font:600 1.55rem/1 Georgia,serif;letter-spacing:-.055em;text-decoration:none;color:var(--ink)}
 .current-page {border-left:1px solid var(--line);padding-left:.85rem;font-size:.84rem;color:var(--dim)}
 .menu-button {width:44px;padding:0}
@@ -24,8 +24,6 @@ article {max-width:960px}
 .priority-copy>small .icon {width:1rem;height:1rem}
 .priority h2 {max-width:22ch}
 .rabbit {width:100%;height:auto;max-height:180px;object-fit:contain}
-.today-footer {gap:1.6rem;margin-top:1.4rem;border-top:1px solid var(--line);padding-top:.7rem}
-.today-footer a {display:inline-flex;align-items:center;gap:.45rem;min-height:44px;color:var(--dim);font-size:.9rem;text-underline-offset:4px}
 #navigation {position:fixed;inset:0 auto 0 0;margin:0;border:0;border-right:1px solid var(--line);border-radius:0;width:min(300px,86vw);height:100dvh;max-height:none;padding:24px 18px}
 #navigation nav {margin-top:2rem}
 #navigation .line h2 {font:600 1.75rem Georgia,serif}
@@ -68,3 +66,7 @@ article {max-width:960px}
  @keyframes priority-hop {40%{transform:translateY(-8px) rotate(-3deg)}}
  @keyframes focus-settle {45%{transform:scale(1.03,.94)}}
 }
+
+.focus-bar,#app-update{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;padding:.65rem 1rem;background:var(--tint);color:var(--ink);border:1px solid var(--line);border-radius:1rem}
+.focus-bar{position:sticky;top:.5rem;z-index:2;margin-bottom:1rem}.focus-bar strong{flex:1;min-width:8ch}.focus-bar time{font-variant-numeric:tabular-nums}
+#app-update{position:fixed;bottom:5.5rem;right:1rem;z-index:12}#app-update[hidden]{display:none}

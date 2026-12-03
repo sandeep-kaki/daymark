@@ -5,3 +5,6 @@ web/vendor/
 *.log
 .env
 .env.*
+worker/node_modules/
+worker/.wrangler/
+.dev.vars*

@@ -2,21 +2,67 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="daymark-pip-endpoint" content="">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#151515">
   <meta name="description" content="A little clarity for your day. Plan, focus, and notice your progress with Daymark.">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <meta name="daymark-calendar" content="disabled">
+  <meta name="daymark-app-check" content="">
+  <link rel="apple-touch-icon" href="./icon-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./appearance.css">
+  <link rel="stylesheet" href="./glass.css">
   <title>Daymark — Make room for what matters</title>
 </head>
 <body>
   <div id="app"><main class="loading"><div class="brand-mark">d.</div><h1>A little clarity for your day.</h1><p>Opening your workspace…</p></main></div>
-  <nav class="phone-tabs" aria-label="Destinations" hidden>
+  <svg id="dock-optics" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;pointer-events:none">
+    <defs>
+      <filter id="dock-track-refraction" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage width="100%" height="100%" preserveAspectRatio="none" result="rim"/>
+        <feDisplacementMap in="SourceGraphic" in2="rim" scale="15" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="dock-mic-refraction" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage width="100%" height="100%" preserveAspectRatio="none" result="rim"/>
+        <feDisplacementMap in="SourceGraphic" in2="rim" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+  <nav class="phone-tabs" aria-label="Mobile navigation" hidden>
     <div class="phone-track"><span class="tab-lens" aria-hidden="true"><i></i></span></div>
+    <button type="button" class="dock-mic" data-action="voice" aria-label="Speak" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></svg></button>
   </nav>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <dialog id="voice-sheet" aria-labelledby="voice-title"></dialog>
+  <button id="focus-island" type="button" data-action="focus-open" aria-haspopup="dialog" hidden>
+    <span class="focus-mini" aria-hidden="true"></span>
+    <span class="island-clock"><small data-focus-state></small><time data-countdown></time></span>
+  </button>
+  <dialog id="focus-room" aria-labelledby="focus-task">
+    <div class="focus-layout">
+      <div class="focus-room-header"><span>Daymark <span> / Focus</span></span><button type="button" class="quiet" data-action="focus-minimize" autofocus>Minimize</button></div>
+      <div class="focus-stage">
+        <div class="focus-dial">
+          <svg class="focus-ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="95"/><circle data-focus-arc cx="100" cy="100" r="95" pathLength="100"/></svg>
+          <span class="focus-portrait" aria-hidden="true"></span>
+          <time data-countdown role="timer" aria-label="Time remaining"></time>
+          <small data-focus-state aria-live="polite"></small>
+        </div>
+        <h2 id="focus-task"></h2>
+        <p data-focus-progress></p>
+        <div class="actions"><button type="button" class="primary" data-focus-toggle></button><button type="button" data-action="focus.extend">+5 min</button><button type="button" data-action="focus.finish">Finish session</button></div>
+      </div>
+      <div class="focus-options">
+        <button type="button" class="quiet" data-action="focus-switch">Switch task</button>
+        <button type="button" class="quiet" data-action="focus-notify"></button>
+        <button type="button" class="quiet" data-action="focus-sound">End chime</button>
+        <p data-focus-feedback role="status"></p>
+        <p data-focus-error role="alert"></p>
+      </div>
+    </div>
+  </dialog>
   <dialog id="daymark-calendar" aria-labelledby="calendar-caption">
     <div class="calendar-top"><span id="calendar-caption">Plan for</span><button type="button" class="quiet" data-dismiss aria-label="Close calendar"></button></div>
     <div class="calendar-month"><h2 aria-live="polite"></h2><button type="button" class="quiet" data-month="-1" aria-label="Previous month"></button><button type="button" class="quiet" data-month="1" aria-label="Next month"></button></div>
@@ -28,6 +74,7 @@
     <div class="line"><h2 id="navigation-title">Daymark</h2><button type="button" aria-label="Close navigation" autofocus>Close</button></div>
     <nav aria-label="Workspace"></nav>
   </dialog>
+  <aside id="app-update" hidden>New version ready. <button type="button">Reload Daymark</button></aside>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>Daymark needs JavaScript to save and display your plans on this device.</noscript>
   <script type="module" src="./src/app.js"></script>

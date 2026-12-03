@@ -1,0 +1,410 @@
+import { account } from './cloud.js';
+import { dayKey, uid } from './domain.js';
+import { draftPrefix, snapshot, savePipBatch } from './store.js';
+import { field, textarea, esc, icon } from './ui.js';
+
+const sheet = document.querySelector('#voice-sheet');
+const button = (name, label, primary = false) =>
+  '<button type="button" data-voice="' +
+  name +
+  '" class="' +
+  (primary ? 'primary' : 'secondary') +
+  '">' +
+  esc(label) +
+  '</button>';
+const normalize = (text) =>
+  text
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[.!?]+$/, '');
+const consentKey = 'daymark-voice-consent-v1';
+let accepted = false;
+
+export function openVoice({ page, saved }) {
+  if (sheet.open) return;
+  const workspace = draftPrefix(),
+    operation = uid(),
+    day = dayKey();
+  const endpoint = document.querySelector('meta[name="daymark-pip-endpoint"]').content;
+  const controller = new AbortController();
+  let mode = ['Journal', 'Review'].includes(page) ? 'journal' : 'task';
+  let recorder,
+    stream,
+    timer,
+    cancelled = false,
+    busy = false,
+    transcript = '',
+    proposal,
+    pending,
+    expected,
+    matchId;
+  const active = () => sheet.open && !cancelled && workspace === draftPrefix();
+  function stop() {
+    clearInterval(timer);
+    if (recorder?.state === 'recording') recorder.stop();
+    stream?.getTracks().forEach((t) => t.stop());
+  }
+  function cancel() {
+    if (busy) return;
+    cancelled = true;
+    controller.abort();
+    stop();
+    sheet.close();
+  }
+  function draw(title, content) {
+    sheet.innerHTML =
+      '<div class="voice-head"><h2 id="voice-title">' +
+      esc(title) +
+      '</h2>' +
+      '<button type="button" data-voice="cancel" aria-label="Close voice capture">' +
+      icon('close') +
+      '</button>' +
+      '</div>' +
+      content +
+      '<p role="alert"></p>';
+    sheet.querySelector('input,textarea,button.primary')?.focus();
+  }
+  const modes = () =>
+    '<div class="voice-modes" role="group" aria-label="Capture as">' +
+    ['task', 'journal']
+      .map(
+        (value) =>
+          '<button type="button" data-mode="' +
+          value +
+          '" aria-pressed="' +
+          (mode === value) +
+          '">' +
+          (value === 'task' ? 'Task' : 'Journal') +
+          '</button>',
+      )
+      .join('') +
+    '</div>';
+  function editor(message = '') {
+    pending = null;
+    const copy = message ? '<p class="voice-copy">' + esc(message) + '</p>' : '';
+    const fields =
+      mode === 'journal'
+        ? textarea('Your entry', 'body', transcript, 'required maxlength="20000"')
+        : field(
+            'Task',
+            'title',
+            proposal?.title || transcript,
+            'text',
+            'required maxlength="180"',
+          ) +
+          field('Day', 'date', proposal?.date || day, 'date', 'required') +
+          field('Time (optional)', 'time', proposal?.time || '', 'time') +
+          '<label><input type="checkbox" name="priority" ' +
+          (proposal?.priority ? 'checked' : '') +
+          '> Daily priority</label>';
+    draw(
+      mode === 'journal' ? 'Journal dictation' : 'Review task',
+      copy +
+        modes() +
+        (transcript && mode === 'task' ? '<blockquote>' + esc(transcript) + '</blockquote>' : '') +
+        '<form>' +
+        fields +
+        '<div class="actions"><button class="primary" type="submit">' +
+        (mode === 'journal' ? 'Save entry' : 'Save task') +
+        '</button></div></form>',
+    );
+  }
+  async function commit(command, revision) {
+    if (!active() || busy) return;
+    busy = true;
+    try {
+      const next = await savePipBatch([command], revision, operation, 'voice');
+      const journal = command.type === 'note.save';
+      const item = journal
+        ? next.notes.at(-1)
+        : command.type === 'task.priority'
+          ? next.tasks.find((t) => t.id === command.id)
+          : next.tasks.at(-1);
+      busy = false;
+      sheet.close();
+      saved({
+        id: item.id,
+        journal,
+        operation,
+        message: journal
+          ? 'Journal entry saved'
+          : item.title + ' · ' + item.date + (item.priority ? ' · Daily priority' : ''),
+      });
+    } catch (err) {
+      busy = false;
+      editor('Review before saving. ' + err.message);
+    }
+  }
+  async function task(p) {
+    if (!active()) return;
+    const state = snapshot();
+    let command = {
+      type: 'task.save',
+      title: p.title,
+      date: p.date,
+      time: p.time,
+      estimate: p.time ? 30 : null,
+      primary: p.priority,
+    };
+    if (p.intent === 'prioritize') {
+      const matches = state.tasks.filter(
+        (t) =>
+          t.date === p.date &&
+          !t.archived &&
+          !t.trashedAt &&
+          t.status !== 'done' &&
+          normalize(t.title) === normalize(p.title),
+      );
+      if (matches.length !== 1 && !matchId) {
+        const candidates = state.tasks.filter(
+          (t) => t.date === p.date && !t.archived && !t.trashedAt && t.status !== 'done',
+        );
+        proposal = p;
+        draw(
+          'Which task?',
+          '<p class="voice-copy">Choose a task for this day, or review a new task.</p><div class="actions">' +
+            candidates
+              .map(
+                (t) =>
+                  '<button type="button" data-match="' +
+                  esc(t.id) +
+                  '">' +
+                  esc(t.title) +
+                  '</button>',
+              )
+              .join('') +
+            button('new', 'Review new task') +
+            '</div>',
+        );
+        return;
+      }
+      command = { type: 'task.priority', id: matchId || matches[0].id };
+    }
+    const prior = state.tasks.find(
+      (t) => t.date === p.date && t.priority && !t.trashedAt && t.id !== command.id,
+    );
+    if (
+      (command.primary || command.type === 'task.priority') &&
+      (prior || state.days?.[p.date]?.rest)
+    ) {
+      pending = command;
+      expected = state.revision;
+      draw(
+        'Change daily priority?',
+        '<p class="voice-copy">' +
+          esc(prior ? 'Your priority is “' + prior.title + '”.' : 'You chose a rest day.') +
+          ' Set “' +
+          esc(p.title) +
+          '” as the priority?</p><div class="actions">' +
+          button('replace', 'Set priority', true) +
+          (command.type === 'task.save' ? button('regular', 'Save as regular task') : '') +
+          '</div>',
+      );
+      return;
+    }
+    await commit(command, state.revision);
+  }
+  async function processAudio(blob) {
+    if (!active()) return;
+    draw('Transcribing…', '<p role="status">Listening finished. Getting your words.</p>');
+    try {
+      const url = new URL('/voice', endpoint);
+      url.searchParams.set('day', day);
+      url.searchParams.set('mode', mode);
+      const token = await account().getIdToken();
+      if (!active()) return;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': blob.type },
+        body: blob,
+        signal: controller.signal,
+      });
+      if (!res.ok)
+        throw Error(
+          {
+            401: 'Sign in to use cloud voice.',
+            403: 'Voice access is unavailable for this account.',
+            422: 'No clear speech was detected.',
+            429: 'The free voice limit has been reached.',
+          }[res.status] || 'Voice transcription is unavailable.',
+        );
+      const data = await res.json();
+      if (!active()) return;
+      transcript = data.transcript;
+      mode = data.mode;
+      proposal = data.proposal;
+      if (mode === 'journal' || !proposal || proposal.intent === 'review' || proposal.question)
+        editor(proposal?.question);
+      else await task(proposal);
+    } catch (err) {
+      if (active()) editor(err.message + ' You can type here.');
+    }
+  }
+  async function start() {
+    if (
+      !endpoint ||
+      !account() ||
+      !navigator.onLine ||
+      !navigator.mediaDevices?.getUserMedia ||
+      !window.MediaRecorder
+    ) {
+      editor(
+        !navigator.onLine
+          ? 'You’re offline. Type here to save on this device.'
+          : !endpoint
+            ? 'Cloud voice hasn’t been connected to this build. You can type here.'
+            : !account()
+              ? 'Cloud voice requires a signed-in account with voice access. You can type here.'
+              : 'This browser cannot record audio. You can type here.',
+      );
+      return;
+    }
+    draw('Opening microphone…', '<p role="status">Allow microphone access to record.</p>');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!active()) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      );
+      if (!mime) throw Error('Unsupported audio format.');
+      recorder = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      recorder.onstop = () => {
+        clearInterval(timer);
+        stream.getTracks().forEach((t) => t.stop());
+        if (active()) void processAudio(new Blob(chunks, { type: mime }));
+      };
+      recorder.onerror = () => {
+        recorder.onstop = null;
+        stop();
+        if (active()) editor('Recording was interrupted. You can type here.');
+      };
+      recorder.start(1000);
+      draw(
+        'Listening',
+        modes() +
+          '<p class="voice-copy" data-record-hint>' +
+          (mode === 'journal' ? 'Dictate your entry.' : 'Say a task, day, or priority.') +
+          '</p><div class="voice-clock"><time>0:00</time></div><div class="actions">' +
+          button('finish', 'Finish', true) +
+          button('cancel', 'Cancel') +
+          '</div>',
+      );
+      const since = performance.now();
+      timer = setInterval(() => {
+        const seconds = Math.floor((performance.now() - since) / 1000);
+        if (seconds >= 60) {
+          stop();
+          return;
+        }
+        sheet.querySelector('time').textContent = '0:' + String(seconds).padStart(2, '0');
+      }, 250);
+    } catch {
+      stop();
+      if (active()) editor('Microphone unavailable. Check browser permissions or type here.');
+    }
+  }
+  window.addEventListener('pagehide', cancel, { once: true, signal: controller.signal });
+  sheet.oncancel = (e) => {
+    e.preventDefault();
+    cancel();
+  };
+  sheet.onclose = () => {
+    cancelled = true;
+    controller.abort();
+    stop();
+  };
+  sheet.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!active() || busy) return;
+    const d = new FormData(e.target);
+    if (mode === 'journal') {
+      transcript = String(d.get('body')).trim();
+      await commit(
+        { type: 'note.save', kind: 'entry', day, body: transcript },
+        snapshot().revision,
+      );
+    } else {
+      proposal = {
+        intent: 'create',
+        title: d.get('title').trim(),
+        date: d.get('date'),
+        time: d.get('time'),
+        priority: d.has('priority'),
+      };
+      await task(proposal);
+    }
+  };
+  sheet.onclick = async (e) => {
+    const el = e.target.closest('button');
+    if (!el || busy) return;
+    if (el.dataset.mode) {
+      if (mode === el.dataset.mode) return;
+      const input = sheet.querySelector('textarea[name=body],input[name=title]');
+      if (input) {
+        transcript = input.value;
+        proposal = null;
+      }
+      mode = el.dataset.mode;
+      if (recorder?.state === 'recording') {
+        for (const choice of sheet.querySelectorAll('[data-mode]'))
+          choice.setAttribute('aria-pressed', String(choice.dataset.mode === mode));
+        sheet.querySelector('[data-record-hint]').textContent =
+          mode === 'journal' ? 'Dictate your entry.' : 'Say a task, day, or priority.';
+      } else editor();
+      return;
+    }
+    if (el.dataset.match) {
+      matchId = el.dataset.match;
+      await task({ ...proposal, title: el.textContent });
+      return;
+    }
+    switch (el.dataset.voice) {
+      case 'cancel':
+        cancel();
+        break;
+      case 'finish':
+        stop();
+        break;
+      case 'record':
+        accepted = true;
+        try {
+          localStorage.setItem(consentKey, 'yes');
+        } catch {}
+        await start();
+        break;
+      case 'type':
+        editor();
+        break;
+      case 'new':
+        proposal.intent = 'create';
+        editor();
+        break;
+      case 'replace':
+        await commit(pending, expected);
+        break;
+      case 'regular':
+        await commit({ ...pending, primary: false }, expected);
+        break;
+    }
+  };
+  sheet.showModal();
+  try {
+    accepted ||= localStorage.getItem(consentKey) === 'yes';
+  } catch {}
+  if (accepted || !endpoint || !account()) void start();
+  else
+    draw(
+      'Speak to Daymark',
+      '<p class="voice-copy">Recording sends this clip to Groq for English transcription. Daymark discards the audio after processing. You can review journal entries before saving.</p><div class="actions">' +
+        button('record', 'Allow and record', true) +
+        button('type', 'Type instead') +
+        '</div>',
+    );
+}

@@ -26,13 +26,22 @@ jobs:
         working-directory: web
         env:
           DAYMARK_FIREBASE_CONFIG: ${{ vars.DAYMARK_FIREBASE_CONFIG }}
+          DAYMARK_PIP_ENDPOINT: ${{ vars.DAYMARK_PIP_ENDPOINT }}
+          DAYMARK_CALENDAR_ENABLED: ${{ vars.DAYMARK_CALENDAR_ENABLED }}
+          DAYMARK_APP_CHECK_SITE_KEY: ${{ vars.DAYMARK_APP_CHECK_SITE_KEY }}
           REQUIRE_CLOUD: '1'
+      - name: Check optional Pip pilot access
+        working-directory: worker
+        run: npm ci && node --test pilot.test.js voice.test.js
       - name: Install Chromium
         working-directory: web
         run: npx playwright install --with-deps chromium --only-shell
       - name: Exercise the built app in a browser
         working-directory: web
-        run: npm run test:browser
+        run: npm run test:browser && npm run test:voice
+      - name: Check accessibility and mobile screenshots
+        working-directory: web
+        run: npm run test:visual && npm run test:pwa
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -66,4 +75,4 @@ jobs:
         working-directory: web
         env:
           DAYMARK_TEST_URL: ${{ steps.deployment.outputs.page_url }}
-        run: npm run test:browser
+        run: npm run test:browser && npm run test:voice

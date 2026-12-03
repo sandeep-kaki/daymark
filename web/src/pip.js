@@ -1,9 +1,13 @@
-import {esc,button} from './ui.js';
+import { esc, button } from './ui.js';
 
 // Keep the face, ears and scarf independently movable, with both feet anchored.
-export function pip(pose='rest') {
+export function pip(pose = 'rest') {
   return `<button type="button" class="pip rabbit" data-pose="${pose}" data-action="greet-pip" aria-label="Greet Pip the rabbit">
-    <svg viewBox="0 0 100 108" aria-hidden="true" stroke="#51434a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff1dc">
+    ${pipFigure()}</button>`;
+}
+
+export function pipFigure() {
+  return `<svg viewBox="0 0 100 108" aria-hidden="true" stroke="#51434a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff1dc">
       <ellipse cx="50" cy="101" rx="29" ry="3" fill="currentColor" opacity=".13" stroke="none"/>
       <g class="pip-body"><path class="pip-tail" d="M69 83c3-16 18-14 18-5 8 8-1 18-15 15z"/>
       <path d="M32 69c-11 17-9 30 8 30h21c18-1 18-19 4-31z" fill="#e9d4bb"/>
@@ -18,18 +22,28 @@ export function pip(pose='rest') {
         <path d="m28 66-9-1m9 4-8 2m47-5 9-1m-9 4 8 2" stroke="#a48a83" stroke-width="1.2"/>
       </g>
       <path d="M33 79q17 9 32-1-3 7-12 9l-7 8-5-9q-6-2-8-7z" fill="var(--brand)"/></g>
-    </svg></button>`;
+    </svg>`;
 }
 
-export function pipAction(page){
- const options={
-  Today:['Capture another thought','new'], Plan:['Plan a task for this day','dated'],
-  Goals:['Start a goal','goal'], Journal:['Write down a moment','note'],
-  Review:['Record what to try next','experiment']
- };
- const [label,action]=options[page];
- return '<div class="pip-help" hidden>'+button(label,action,'','quiet','chevron')+'</div>';
+export function pipAction(page) {
+  const options = {
+    Today: ['Capture another thought', 'new'],
+    Plan: ['Plan a task for this day', 'dated'],
+    Goals: ['Start a goal', 'goal'],
+    Journal: ['Write down a moment', 'note'],
+    Review: ['Record what to try next', 'experiment'],
+  };
+  const [label, action] = options[page];
+  return '<div class="pip-help" hidden>' + button(label, action, '', 'quiet', 'chevron') + '</div>';
 }
 export function pipLine(show, pose, message, page) {
-  return '<div class="pip-line">'+(show ? pip(pose) : '')+'<span class="pip-message">'+esc(message)+'</span>'+(show&&page?pipAction(page):'')+'</div>';
+  return (
+    '<div class="pip-line">' +
+    (show ? pip(pose) : '') +
+    '<span class="pip-message">' +
+    esc(message) +
+    '</span>' +
+    (show && page ? pipAction(page) : '') +
+    '</div>'
+  );
 }

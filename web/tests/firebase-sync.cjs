@@ -21,7 +21,7 @@ const run=Date.now();
  const server=spawn(process.execPath,['scripts/serve.mjs'],{cwd:root,env:{...process.env,PORT:4197},windowsHide:true});let browser;
  try{
  await once(server.stdout,'data');browser=await chromium.launch({executablePath:process.env.DAYMARK_CHROMIUM||undefined,headless:true,args:['--no-proxy-server']});
- async function device(user,seed=false){
+ async function device(user,seed=false,invited=true){
   const c=await browser.newContext({serviceWorkers:'block'});await c.grantPermissions(['local-network-access'],{origin});await c.addInitScript(id=>window.testIdentity=id,user);
   await c.route('**/firebase-config.json',route=>route.fulfill({json:config}));
   await c.route('**/vendor/firebase.js',route=>route.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text}));
@@ -39,13 +39,22 @@ const run=Date.now();
   }else{
    await press('Account');await press('Continue with Google');
   }
-  if(seed)await p.getByRole('checkbox').check();await p.getByRole('button',{name:'Sign in with Google'}).click();
+  if(seed)await p.getByRole('checkbox').check();await Promise.all([p.waitForEvent('domcontentloaded'),p.getByRole('button',{name:'Sign in with Google'}).click()]);
+  await p.waitForFunction(()=>localStorage.getItem('daymark-sync-account'));
+  const uid=await p.evaluate(()=>localStorage.getItem('daymark-sync-account'));
+  if(invited){
+    // The emulator's owner credential provisions test invitations. The app cannot write these.
+    const entry='http://127.0.0.1:8787/v1/projects/demo-daymark-sync/databases/(default)/documents/pilotMembers/'+encodeURIComponent(uid);
+    assert((await fetch(entry,{method:'PATCH',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({fields:{invited:{booleanValue:true}}})})).ok);
+    await p.reload();
+  }else{await p.locator('[data-cloud-status]').filter({hasText:'pilot invitation'}).waitFor();return p;}
   try { await p.locator('[data-cloud-status]').filter({hasText:'Synced with Google'}).waitFor(); }
   catch(error){console.error('Emulator status:',await p.locator('[data-cloud-status],dialog[open] [role=alert],.loading').allTextContents());throw error;}
   return p;
  }
  const a=await device('alice'+run,true), b=await device('alice'+run), outsider=await device('bob'+run);
- async function capture(p,title){await p.getByRole('button',{name:'Capture task'}).click();await p.getByLabel('Title',{exact:true}).fill(title);await p.locator('dialog button[type=submit]').click();await p.locator('#dialog').waitFor({state:'hidden'});}
+ const uninvited=await device('waitlist'+run,false,false);assert((await uninvited.locator('[data-cloud-status]').innerText()).includes('pilot invitation'));
+ async function capture(p,title){const options=p.getByText('Task options',{exact:true});if(!await options.evaluate(el=>el.parentElement.open))await options.click();await p.getByRole('button',{name:'Capture task'}).click();await p.getByLabel('Title',{exact:true}).fill(title);await p.locator('dialog button[type=submit]').click();await p.locator('#dialog').waitFor({state:'hidden'});}
  const has=(p,title)=>p.waitForFunction(async t=>(await import('./src/store.js')).snapshot().tasks.some(x=>x.title===t),title,{timeout:20000});
  await has(b,'Existing device task');await capture(a,'Synced task');await has(b,'Synced task');
  await a.goto(origin+'/#Journal');await a.getByRole('button',{name:'Write an entry'}).click();
@@ -55,6 +64,17 @@ const run=Date.now();
  await b.getByText('A reflection from the first device',{exact:true}).waitFor();
  await a.goto(origin+'/#Today');await b.goto(origin+'/#Today');
  await b.context().setOffline(true);await capture(b,'Offline edit');await capture(a,'Another device');await b.context().setOffline(false);await has(a,'Offline edit');await has(b,'Another device');
+ const benchmark=await a.evaluate(async()=>{
+   const store=await import('./src/store.js'),{daily}=await import('./src/views.js'),{dayKey}=await import('./src/domain.js');
+   const state=structuredClone(store.snapshot()),today=dayKey(),stamp=new Date().toISOString(),template=state.activities[0];
+   for(let i=0;i<5000;i++)state.activities.push({...template,id:'volume-'+i,kind:'captured',day:today,at:stamp,label:'Pilot activity '+i});
+   await store.replaceWorkspace(state,state.revision);
+   const t=performance.now(),container=document.createElement('article');container.innerHTML=daily(store.snapshot(),today,false,null);
+   return Math.round(performance.now()-t);
+ });
+ assert(benchmark<100,'5000-activity Today script: '+benchmark+' ms');
+ await b.waitForFunction(async()=>(await import('./src/store.js')).snapshot().activities.some(a=>a.id==='volume-4999'),null,{timeout:30000});
+ console.log('PASS 5,000 extra activities synced across profiles; Today markup and DOM construction '+benchmark+' ms.');
  assert.equal(await outsider.evaluate(async()=>(await import('./src/store.js')).snapshot().tasks.length),0);
  const [alice,bobToken]=await Promise.all([a.evaluate(()=>localStorage.getItem('daymark-sync-account')),outsider.evaluate(async()=>(await import('./src/cloud.js')).account().getIdToken())]);
  const url='http://127.0.0.1:8787/v1/projects/demo-daymark-sync/databases/(default)/documents/users/'+alice+'/daymark/workspace';

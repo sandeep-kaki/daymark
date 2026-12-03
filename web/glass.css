@@ -1,0 +1,140 @@
+/* Shared material. Reading surfaces keep their own tint at every scroll position. */
+:root {
+  --glass-surface: var(--paper);
+  --glass-edge: color-mix(in srgb, var(--brand) 17%, var(--line));
+  --glass-rim: inset 0 1px 0 light-dark(#fffffff2,#ffffff30), inset 0 -1px 0 light-dark(#47404c0d,#0004);
+  --glass-shadow: 0 10px 34px -18px light-dark(#44303e75,#000b);
+}
+body {
+  background-image: radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--brand) 15%, transparent),transparent 54%),
+    radial-gradient(ellipse at 100% 35%,color-mix(in srgb,var(--brand) 9%,transparent),transparent 45%);
+  background-attachment:fixed;
+}
+header,.panel,.morning-panel,dialog,.section-switch,.phone-track,.dock-mic,.module-fold,.priority {
+  border-color:var(--glass-edge); box-shadow:var(--glass-rim),var(--glass-shadow);
+}
+header,.panel,.morning-panel,dialog,.section-switch,.phone-track,.dock-mic { background-color:var(--glass-surface); }
+.priority,.pip-line,.appearance-sample,.switch .selected,.plan-picker,.focus-dial,.day-selected,button.primary {
+  background-image:linear-gradient(150deg,light-dark(#ffffff24,#ffffff16),transparent 55%);
+  box-shadow:var(--glass-rim);
+}
+.section-switch {display:inline-flex;align-self:start;gap:4px;border:1px solid var(--glass-edge);border-radius:2rem;padding:4px;margin-bottom:1.1rem;}
+.section-switch a {text-decoration:none;padding:.65rem 1.2rem;border-radius:2rem;color:var(--dim);}
+.section-switch a[aria-current],.desktop-nav a[aria-current] {background-color:var(--tint);color:var(--brand);box-shadow:var(--glass-rim);}
+.section-switch a:focus-visible,.phone-tabs a:focus-visible,.dock-mic:focus-visible {outline:2px solid var(--brand);}
+.speak-action,.dock-mic {color:var(--brand);font-weight:650;}
+#voice-sheet {width:min(28rem,calc(100% - 24px));max-height:calc(100dvh - 2rem);overflow:auto;}
+.voice-head {display:flex;align-items:center;justify-content:space-between;gap:1rem;}
+.voice-head h2 {margin:0;}
+.voice-head button {width:48px;height:48px;border-radius:50%;}
+.voice-copy {color:var(--dim);margin:.8rem 0 1rem;}
+.voice-clock {display:flex;align-items:center;gap:.7rem;font-variant-numeric:tabular-nums;font-size:1.6rem;margin:1.3rem 0;}
+.voice-clock::before {content:"";width:12px;height:12px;background:var(--brand);border-radius:50%;}
+#voice-sheet .actions {flex-wrap:wrap;}
+#voice-sheet [role=alert]:empty {display:none;}
+#voice-sheet blockquote {margin:.75rem 0;padding:.6rem 1rem;border-inline-start:3px solid var(--glass-edge);overflow-wrap:anywhere;}
+@media (prefers-reduced-motion:no-preference) {
+  #voice-sheet[open] {animation:voice-open .26s cubic-bezier(.18,.82,.25,1);transform-origin:bottom right;}
+  @keyframes voice-open {from {opacity:.25;transform:translateY(18px) scale(.96);}to {opacity:1;transform:none;}}
+  .voice-clock::before {animation:mic-pulse 1.4s ease-in-out infinite alternate;}
+  @keyframes mic-pulse {to {box-shadow:0 0 0 6px color-mix(in srgb,var(--brand) 14%,transparent);}}
+}
+@media(max-width:720px){
+  header .speak-action {display:none;}
+  .phone-tabs:not([hidden]) {display:flex;gap:8px;align-items:center;padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;max-width:27rem;}
+  .phone-track,.dock-mic {pointer-events:auto;}
+  .phone-track {flex:1;min-width:0;border:1px solid var(--glass-edge);border-radius:36px;}
+  .phone-track a {min-height:54px;}
+  .dock-mic {flex:none;width:56px;height:56px;display:grid;place-items:center;border-radius:50%;padding:0;}
+  .dock-mic .icon {width:23px;height:23px;}
+  #voice-sheet {margin:auto auto max(12px,env(safe-area-inset-bottom));}
+  html[data-keyboard] .phone-tabs {visibility:hidden;}
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+    :root {--glass-surface:color-mix(in srgb,var(--paper) 88%,transparent);}
+    header,dialog,.phone-track,.dock-mic,#focus-island {backdrop-filter:blur(19px) saturate(1.35);-webkit-backdrop-filter:blur(19px) saturate(1.35);}
+    .phone-track,.dock-mic {background:linear-gradient(145deg,light-dark(#fffb,#fff2),transparent 52%),color-mix(in srgb,var(--paper) 76%,transparent);}
+  }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  header,dialog,.phone-track,.dock-mic,#focus-island,.tab-lens {background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none;}
+  .tab-lens {border:2px solid currentColor;background:var(--tint);}
+}
+
+
+.voice-modes {display:inline-flex;gap:3px;padding:3px;border:1px solid var(--glass-edge);border-radius:2rem;margin:.65rem 0;}
+.voice-modes button {min-height:44px;padding:.4rem 1.1rem;border-radius:2rem;background:transparent;border:1px solid transparent;}
+.voice-modes button[aria-pressed=true] {background:var(--tint);color:var(--brand);box-shadow:var(--glass-rim);border-color:var(--glass-edge);}
+
+/* Broad surfaces reflect the current palette while controls keep a crisper edge. */
+@media (prefers-reduced-transparency:no-preference) and (prefers-contrast:no-preference) and (forced-colors:none) {
+  .morning-panel,.panel,dialog:not(#focus-room) {
+    background-image:linear-gradient(126deg,light-dark(#ffffff7d,#ffffff07),transparent 38%),
+      radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--brand) 8%,transparent),transparent 62%);
+  }
+  .priority {
+    background-image:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--brand) 16%,transparent),transparent 64%),
+      linear-gradient(135deg,light-dark(#fffb,#ffffff12),transparent 48%);
+  }
+  .dialog-heading {background-color:var(--glass-surface);backdrop-filter:blur(12px);}
+  .calendar-days [aria-pressed=true],.review-period input:checked + span,.appearance-option:has(:checked),
+  .focus-dial,.quick-task:focus-within {
+    box-shadow:var(--glass-rim),0 3px 11px color-mix(in srgb,var(--brand) 12%,transparent);
+  }
+  #focus-room {background-image:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--brand) 11%,transparent),transparent 62%);}
+}
+
+/* Raised controls have a clear center, two opposing highlights and a colored lower edge. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .section-switch,.desktop-nav,.speak-action {
+    border:1px solid var(--glass-edge);border-radius:2rem;
+    background:linear-gradient(155deg,light-dark(#fffd,#ffffff20),transparent 43%),
+      color-mix(in srgb,var(--paper) 64%,transparent);
+    box-shadow:var(--glass-rim),0 3px 12px light-dark(#31202a10,#0003);
+    backdrop-filter:blur(10px) saturate(1.45);-webkit-backdrop-filter:blur(10px) saturate(1.45);
+  }
+  .desktop-nav {padding:3px;}
+  .desktop-nav a {border-radius:inherit;}
+  .section-switch a[aria-current],.desktop-nav a[aria-current] {
+    background:linear-gradient(145deg,light-dark(#fffd,#ffffff29),transparent 60%),var(--tint);
+    box-shadow:var(--glass-rim),0 1px 4px light-dark(#27192320,#0004);
+  }
+  @media(max-width:720px) {
+    .phone-tabs:not([hidden]) {gap:10px;max-width:26rem;bottom:max(12px,env(safe-area-inset-bottom));}
+    .phone-track,.dock-mic {
+      position:relative;border:1px solid light-dark(#ffffffb8,#ffffff55);
+      background:linear-gradient(163deg,light-dark(#ffffffd1,#ffffff35),transparent 27%,transparent 69%,light-dark(#ffffff91,#ffffff18)),
+        color-mix(in srgb,var(--paper) 52%,transparent);
+      box-shadow:inset 1px 1px 1px light-dark(white,#ffffff77),inset -1px -1px 1px light-dark(#fff9,#ffffff42),
+        inset 0 -3px 5px color-mix(in srgb,var(--brand) 14%,transparent),0 2px 3px light-dark(#30212a16,#0005),0 8px 20px -7px light-dark(#30212a42,#000a);
+      -webkit-backdrop-filter:saturate(1.65) blur(8px);
+      backdrop-filter:var(--refraction, saturate(1)) saturate(1.65) blur(2px);
+    }
+    .phone-track {border:4px solid transparent;background-clip:padding-box;}
+    .phone-track::before,.dock-mic::before {
+      content:"";position:absolute;pointer-events:none;border-radius:inherit;inset:-1px;padding:1.5px;
+      background:conic-gradient(from 22deg,transparent 6%,light-dark(#fff,#fffa) 19%,transparent 32%,transparent 49%,light-dark(#fff,#fffb) 65%,transparent 79%,light-dark(#fffd,#fff5) 94%,transparent);
+      -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+      -webkit-mask-composite:xor;mask-composite:exclude;
+    }
+    .phone-track::before {inset:-4px;}
+    .tab-lens {
+      background:radial-gradient(80% 60% at 22% 0%,light-dark(#fffe,#ffffff5e),transparent 85%),
+        linear-gradient(155deg,color-mix(in srgb,var(--brand) 14%,transparent),transparent 55%,color-mix(in srgb,var(--brand) 20%,transparent));
+      border:1px solid light-dark(#ffffffb3,#ffffff47);
+      box-shadow:inset 0 1px 1px light-dark(white,#fffa),inset 0 -1px 2px color-mix(in srgb,var(--brand) 32%,transparent),0 1px 4px light-dark(#33212a30,#0006);
+    }
+    .phone-tabs a,.dock-mic {color:var(--ink);}
+    .phone-tabs a[aria-current],.dock-mic .icon {color:var(--brand);}
+    .dock-mic {width:58px;height:58px;}
+  }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .phone-track,.dock-mic,.desktop-nav,.section-switch,.speak-action {
+    background:var(--paper);box-shadow:none;border:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  .phone-track::before,.dock-mic::before {display:none;}
+  .phone-track .tab-lens {background:var(--tint);border:2px solid currentColor;box-shadow:none;}
+}
