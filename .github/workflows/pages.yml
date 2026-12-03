@@ -41,7 +41,17 @@ jobs:
         run: npm run test:browser && npm run test:voice
       - name: Check accessibility and mobile screenshots
         working-directory: web
+        env:
+          DAYMARK_SCREENSHOTS: ${{ runner.temp }}/daymark-screens
         run: npm run test:visual && npm run test:pwa
+      - name: Keep mobile screenshots for visual failure review
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-screens
+          path: ${{ runner.temp }}/daymark-screens
+          if-no-files-found: ignore
+          retention-days: 2
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
