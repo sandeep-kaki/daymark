@@ -17,8 +17,50 @@ const normalize = (text) =>
     .trim()
     .toLocaleLowerCase()
     .replace(/[.!?]+$/, '');
-const consentKey = 'daymark-voice-consent-v1';
+const consentKey = 'daymark-voice-consent-v2';
 let accepted = false;
+
+// Start the audio context within the microphone tap for mobile browsers.
+// A suspended context leaves Finish and the recording limit available.
+function pauseDetector() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  let context;
+  try {
+    context = new Audio();
+    void context.resume().catch(() => {});
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    const samples = new Float32Array(analyser.fftSize);
+    let lastVoice = 0;
+    let voicedTicks = 0;
+    return {
+      attach(stream) {
+        try {
+          context.createMediaStreamSource(stream).connect(analyser);
+        } catch {
+          // Finish and the time limit also work on devices without an audio analyser.
+        }
+      },
+      finished(now, pause) {
+        if (context.state !== 'running') return false;
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) energy += sample * sample;
+        if (energy / samples.length > 0.00016) {
+          lastVoice = now;
+          voicedTicks++;
+        }
+        return voicedTicks >= 2 && now - lastVoice >= pause;
+      },
+      close() {
+        void context.close().catch(() => {});
+      },
+    };
+  } catch {
+    if (context) void context.close().catch(() => {});
+  }
+}
 
 export function openVoice({ page, saved }) {
   if (sheet.open) return;
@@ -29,6 +71,7 @@ export function openVoice({ page, saved }) {
   const controller = new AbortController();
   let mode = ['Journal', 'Review'].includes(page) ? 'journal' : 'task';
   let recorder,
+    detector,
     stream,
     timer,
     cancelled = false,
@@ -41,6 +84,8 @@ export function openVoice({ page, saved }) {
   const active = () => sheet.open && !cancelled && workspace === draftPrefix();
   function stop() {
     clearInterval(timer);
+    detector?.close();
+    detector = undefined;
     if (recorder?.state === 'recording') recorder.stop();
     stream?.getTracks().forEach((t) => t.stop());
   }
@@ -233,7 +278,12 @@ export function openVoice({ page, saved }) {
       transcript = data.transcript;
       mode = data.mode;
       proposal = data.proposal;
-      if (mode === 'journal' || !proposal || proposal.intent === 'review' || proposal.question)
+      if (mode === 'journal' && !data.review && typeof transcript === 'string' && transcript.trim())
+        await commit(
+          { type: 'note.save', kind: 'entry', day, body: transcript },
+          snapshot().revision,
+        );
+      else if (mode === 'journal' || !proposal || proposal.intent === 'review' || proposal.question)
         editor(proposal?.question);
       else await task(proposal);
     } catch (err) {
@@ -261,6 +311,7 @@ export function openVoice({ page, saved }) {
     }
     draw('Opening microphone…', '<p role="status">Allow microphone access to record.</p>');
     try {
+      detector = pauseDetector();
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!active()) {
         stream.getTracks().forEach((t) => t.stop());
@@ -270,6 +321,7 @@ export function openVoice({ page, saved }) {
         MediaRecorder.isTypeSupported(t),
       );
       if (!mime) throw Error('Unsupported audio format.');
+      detector?.attach(stream);
       recorder = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 });
       const chunks = [];
       recorder.ondataavailable = (e) => {
@@ -290,7 +342,9 @@ export function openVoice({ page, saved }) {
         'Listening',
         modes() +
           '<p class="voice-copy" data-record-hint>' +
-          (mode === 'journal' ? 'Dictate your entry.' : 'Say a task, day, or priority.') +
+          (mode === 'journal'
+            ? 'Dictate your entry. Pause when you’re done.'
+            : 'Say your task or start with “Journal entry”. Pause when you’re done.') +
           '</p><div class="voice-clock"><time>0:00</time></div><div class="actions">' +
           button('finish', 'Finish', true) +
           button('cancel', 'Cancel') +
@@ -299,7 +353,10 @@ export function openVoice({ page, saved }) {
       const since = performance.now();
       timer = setInterval(() => {
         const seconds = Math.floor((performance.now() - since) / 1000);
-        if (seconds >= 60) {
+        if (
+          seconds >= 60 ||
+          detector?.finished(performance.now(), mode === 'journal' ? 3500 : 2400)
+        ) {
           stop();
           return;
         }
@@ -356,7 +413,9 @@ export function openVoice({ page, saved }) {
         for (const choice of sheet.querySelectorAll('[data-mode]'))
           choice.setAttribute('aria-pressed', String(choice.dataset.mode === mode));
         sheet.querySelector('[data-record-hint]').textContent =
-          mode === 'journal' ? 'Dictate your entry.' : 'Say a task, day, or priority.';
+          mode === 'journal'
+            ? 'Dictate your entry. Pause when you’re done.'
+            : 'Say your task or start with “Journal entry”. Pause when you’re done.';
       } else editor();
       return;
     }
@@ -402,7 +461,7 @@ export function openVoice({ page, saved }) {
   else
     draw(
       'Speak to Daymark',
-      '<p class="voice-copy">Recording sends this clip to Groq for English transcription. Daymark discards the audio after processing. You can review journal entries before saving.</p><div class="actions">' +
+      '<p class="voice-copy">Groq transcribes your English speech and interprets requests. Pause to finish. Clear tasks and journal entries save automatically. You can edit or undo them.</p><div class="actions">' +
         button('record', 'Allow and record', true) +
         button('type', 'Type instead') +
         '</div>',

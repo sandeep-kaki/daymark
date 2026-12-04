@@ -40,3 +40,17 @@ test('preserves the transcript if interpretation is invalid; rejects silence or 
   const invalid=await run({parsed:{...clear,date:'2026-02-31'}});
   assert.equal(invalid.data.proposal,null);assert.ok(invalid.data.transcript);
 });
+test('spoken capture distinguishes a high-priority task from journal dictation',async()=>{
+  const text='Hey, I have a high priority task that is Complete the document to send to manager.';
+  const parsed={...clear,title:'Complete the document to send to my manager',journalBody:''};
+  const task=await run({text,parsed,mode:'journal'});
+  assert.equal(task.calls,2);assert.equal(task.data.proposal.title,parsed.title);assert.equal(task.data.proposal.priority,true);
+  const entry='The meeting went better than I expected.';
+  const direct=await run({text:'Save this to my journal: '+entry});
+  assert.equal(direct.calls,1);assert.equal(direct.data.transcript,entry);
+  const model=await run({text:'Can you put this in my diary? '+entry,parsed:{...clear,intent:'journal',journalBody:entry}});
+  assert.deepEqual(model.data,{mode:'journal',transcript:entry});
+  const changed=await run({text:entry,parsed:{...clear,intent:'journal',journalBody:'The meeting was great.'}});
+  assert.equal(changed.data.review,true);assert.equal(changed.data.transcript,entry);
+  assert.equal((await run({text:'Journal entry.'})).status,422);
+});

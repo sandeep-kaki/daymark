@@ -14,15 +14,15 @@ const palettes = {
       '#897D83',
     ],
     [
-      '#191619',
-      '#252124',
-      '#EEE8EA',
-      '#BAADB4',
-      '#E3A0B5',
-      '#29141C',
-      '#32252B',
-      '#42383E',
-      '#8B7C84',
+      '#121217',
+      '#201E25',
+      '#F6F0F3',
+      '#C4B8C2',
+      '#F0A1B7',
+      '#30121F',
+      '#352730',
+      '#3C363F',
+      '#827681',
     ],
   ],
   'Oat & Moss': [
@@ -38,15 +38,15 @@ const palettes = {
       '#788376',
     ],
     [
-      '#191D19',
-      '#222822',
-      '#E9ECE4',
-      '#B1BAAD',
-      '#A6C69D',
-      '#17241A',
-      '#2D392C',
-      '#414B3E',
-      '#82917F',
+      '#101614',
+      '#1B2420',
+      '#EFF4EC',
+      '#BAC8BD',
+      '#ACD5AA',
+      '#142719',
+      '#26382E',
+      '#35443B',
+      '#788B7D',
     ],
   ],
   'Mist & Indigo': [
@@ -62,15 +62,15 @@ const palettes = {
       '#827D8F',
     ],
     [
-      '#1A1922',
-      '#24232F',
-      '#EEEAF6',
-      '#BBB5C9',
-      '#BBB0EB',
-      '#221D31',
-      '#312E41',
-      '#484353',
-      '#938A9F',
+      '#10131C',
+      '#1C202D',
+      '#F0F1FD',
+      '#BBC2D8',
+      '#B9BFFF',
+      '#1C2040',
+      '#2A3049',
+      '#373D50',
+      '#7D879E',
     ],
   ],
   'Apricot & Clay': [
@@ -86,15 +86,15 @@ const palettes = {
       '#917D70',
     ],
     [
-      '#211B17',
-      '#2E2520',
-      '#F2E8DF',
-      '#C4B6A9',
-      '#E5A882',
-      '#2C1C12',
-      '#3E2F27',
-      '#534339',
-      '#9C8778',
+      '#181513',
+      '#24211F',
+      '#F7F0E9',
+      '#CBBFB4',
+      '#F1B58B',
+      '#301D12',
+      '#3B2E27',
+      '#453C36',
+      '#908073',
     ],
   ],
 };
@@ -149,6 +149,7 @@ export function applyAppearance(legacyTheme) {
   const colors = palettes[current.palette][Number(dark)];
   roles.forEach((role, i) => html.style.setProperty('--' + role, colors[i]));
   html.style.colorScheme = dark ? 'dark' : 'light';
+  html.dataset.colorMode = html.style.colorScheme;
   html.dataset.theme = current.theme;
   const toggle = document.querySelector('.mode-toggle');
   if (toggle) {
@@ -232,7 +233,11 @@ export function appearanceGroup(key, legend) {
       const name = value[0].toUpperCase() + value.slice(1);
       const dot =
         key === 'palette'
-          ? '<i aria-hidden="true" style="--chip:' + palettes[value][0][4] + '"></i>'
+          ? '<i aria-hidden="true" style="--chip:light-dark(' +
+            palettes[value][0][4] +
+            ',' +
+            palettes[value][1][4] +
+            ')"></i>'
           : '';
       return (
         '<label><input type="radio" data-appearance="' +

@@ -34,28 +34,42 @@ const origin='http://127.0.0.1:4211';
     // Wait for an audio chunk from the actual browser recorder.
     await page.waitForTimeout(1100);await click(sheet,'Finish');
   }
+  async function dictate(first=false){
+    // Feed sound and then silence through both the recorder and the pause detector.
+    await page.evaluate(()=>{
+      const media=navigator.mediaDevices, original=media.getUserMedia;
+      media.getUserMedia=async()=>{
+        media.getUserMedia=original;
+        const audio=new AudioContext(), dest=audio.createMediaStreamDestination(), tone=audio.createOscillator();
+        tone.connect(dest);await audio.resume();tone.start();tone.stop(audio.currentTime+1.1);
+        setTimeout(()=>void audio.close(),6500);return dest.stream;
+      };
+    });
+    await click(page,'Speak');if(first)await click(sheet,'Allow and record');
+    await sheet.getByRole('heading',{name:'Listening'}).waitFor();
+    await sheet.waitFor({state:'hidden'});
+  }
   await page.goto(origin);await click(page,'Skip for now');await connect();
   const day=await page.evaluate(async()=>(await import('./src/domain.js')).dayKey());
-  const proposal={intent:'create',title:'Read the book',date:day,time:'',priority:true,question:''};
-  reply={mode:'task',transcript:'Log reading as my priority today.',proposal};
-  await record(true);await sheet.waitFor({state:'hidden'});
-  assert.equal((await workspace()).tasks.filter(x=>x.priority).length,1);
+  const title='Complete the document to send to my manager';
+  const proposal={intent:'create',title,date:day,time:'',priority:true,question:''};
+  reply={mode:'task',transcript:'Hey, I have a high priority task that is Complete the document to send to manager.',proposal};
+  await dictate(true);
+  assert.deepEqual((await workspace()).tasks.filter(x=>x.priority).map(t=>t.title),[title]);
   reply={...reply,proposal:{...proposal,title:'Call Priya'}};
   await record();await sheet.getByRole('heading',{name:'Change daily priority?'}).waitFor();await click(sheet,'Set priority');
   await sheet.waitFor({state:'hidden'});assert.equal((await workspace()).tasks.find(x=>x.priority).title,'Call Priya');
-  await click(toast,'Undo');await toast.getByText('Voice capture undone.').waitFor();assert.equal((await workspace()).tasks.find(x=>x.priority).title,'Read the book');
+  await click(toast,'Undo');await toast.getByText('Voice capture undone.').waitFor();assert.equal((await workspace()).tasks.find(x=>x.priority).title,title);
   await page.locator('.phone-tabs a[href="#Journal"]').click();
   reply={mode:'journal',transcript:'Tomorrow I will read a chapter.'};
-  await record();await sheet.getByLabel('Your entry').fill('Tomorrow I will read a second chapter.');
-  assert.equal((await workspace()).notes.length,0);
-  await click(sheet,'Save entry');await sheet.waitFor({state:'hidden'});
-  await page.reload();await page.getByText('Tomorrow I will read a second chapter.',{exact:true}).first().waitFor();
+  await dictate();assert.equal((await workspace()).notes.at(-1).body,reply.transcript);
+  await page.reload();await page.getByText(reply.transcript,{exact:true}).first().waitFor();
   assert.equal((await workspace()).tasks.length,1);await connect();
   const before=calls;await click(page,'Speak');await click(sheet,'Cancel');assert.equal(calls,before);
   await page.locator('.phone-tabs a[href="#Today"]').click();
   status=429;await record();await sheet.getByText(/free voice limit/).waitFor();
   await sheet.getByLabel('Task',{exact:true}).fill('Continue offline');await click(sheet,'Save task');await sheet.waitFor({state:'hidden'});
   assert.equal((await workspace()).tasks.length,2);
-  console.log('PASS browser recording, consent, immediate save, priority conflict, Undo, journal review and reload, cancellation and quota fallback.');
+  console.log('PASS hands-free priority and journal capture, consent, priority conflict, Undo, reload, cancellation and quota fallback.');
  }finally{await browser?.close();server.kill();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

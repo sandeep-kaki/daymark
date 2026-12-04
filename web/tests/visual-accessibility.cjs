@@ -7,6 +7,49 @@ const path=require('node:path');
 const fs=require('node:fs/promises');
 const root=path.join(__dirname,'..');
 const fixtures=path.join(__dirname,'fixtures','screens');
+
+// On a blank backdrop an opaque dock can pass every ordinary screenshot check.
+async function checkDarkDockBackdrop(page) {
+  await page.locator('.phone-track a[href="#Plan"]').click();
+  const library = page.locator('details[data-module="Task library"]');
+  await library.locator('summary').click();
+  const track = page.locator('.phone-track');
+  const bounds = await track.boundingBox();
+  await library.locator('button').first().evaluate((button, center) => {
+    const row = button.getBoundingClientRect();
+    window.scrollBy(0, row.top + row.height / 2 - center);
+  }, bounds.y + bounds.height / 2);
+  const shown = await track.screenshot();
+  await library.evaluate(el => { el.style.visibility = 'hidden'; });
+  const hidden = await track.screenshot();
+  await library.evaluate(el => { el.style.visibility = ''; });
+  const changed = await page.evaluate(async images => {
+    async function pixels(base64) {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + base64;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, image.width, image.height);
+    }
+    const [a, b] = await Promise.all(images.map(pixels));
+    // The first two library buttons cross Today and the selected Plan lens.
+    return [0, 1].map(tab => {
+      let count = 0;
+      for (let y = 10; y < a.height - 10; y++) {
+        for (let x = Math.ceil(tab * a.width / 3) + 10; x < (tab + 1) * a.width / 3 - 10; x++) {
+          const i = 4 * (y * a.width + x);
+          if (Math.abs(a.data[i] - b.data[i]) >= 8) count++;
+        }
+      }
+      return count;
+    });
+  }, [shown, hidden].map(buffer => buffer.toString('base64')));
+  assert(changed.every(count => count >= 16), 'Scrolling content should show through the dark dock and selected tab: ' + changed);
+}
 (async()=>{
  const server=spawn(process.execPath,['scripts/serve.mjs'],{cwd:root,env:{...process.env,PORT:'4203',DAYMARK_SERVE_DIST:'1'},windowsHide:true});let browser;
  try{
@@ -36,6 +79,7 @@ const fixtures=path.join(__dirname,'fixtures','screens');
      if(diff>=0.045)visualChanges.push(screen+' '+theme+' '+(diff*100).toFixed(1)+'%');
    }
  }
+ await checkDarkDockBackdrop(p);
  await p.getByRole('button',{name:'Settings',exact:true}).click();
  for(const theme of ['Light','Dark']){
   await p.getByRole('radio',{name:theme,exact:true}).check();

@@ -174,3 +174,99 @@ header,.panel,.morning-panel,dialog,.section-switch,.phone-track,.dock-mic { bac
   #dialog[open] { animation: capture-appear .22s cubic-bezier(.2,.8,.25,1); }
   @keyframes capture-appear { from { transform: translateY(.6rem) scale(.985); } }
 }
+
+/* In dark mode, elevation comes from a lighter surface. Reserve reflections for floating controls. */
+:root[data-color-mode="dark"] {
+  --glass-edge: var(--line);
+  --glass-rim: inset 0 1px 0 #ffffff0b;
+  --glass-shadow: 0 7px 20px -14px #0009;
+  --elevated: color-mix(in srgb, var(--paper) 90%, var(--ink));
+  --floating-surface: var(--elevated);
+
+  body {
+    background-image: radial-gradient(ellipse at 70% 0%,color-mix(in srgb,var(--brand) 5%,transparent),transparent 48%);
+  }
+  .panel, .morning-panel {
+    background: var(--paper);
+    box-shadow: none;
+  }
+  .module-fold { box-shadow: none; }
+  .priority {
+    background: radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--brand) 7%,transparent),transparent 64%),var(--tint);
+    box-shadow: var(--glass-rim);
+  }
+  .quick-task { background-color: var(--bg); }
+  .quick-task input { background: transparent; }
+}
+
+@media (prefers-contrast:no-preference) and (forced-colors:none) {
+  @media not (prefers-reduced-transparency:reduce) {
+    :root[data-color-mode="dark"] {
+      @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+        --floating-surface: color-mix(in srgb,var(--elevated) 88%,transparent);
+      }
+      .section-switch, .desktop-nav, .speak-action, #focus-island {
+        background: var(--floating-surface);
+        box-shadow: var(--glass-rim),var(--glass-shadow);
+        border-color: var(--line);
+      }
+      .section-switch a[aria-current], .desktop-nav a[aria-current] {
+        background: var(--tint);
+        box-shadow: var(--glass-rim);
+      }
+      :is(#dialog,#voice-sheet,#daymark-calendar,#navigation) {
+        background: linear-gradient(145deg,#ffffff06,transparent 40%),var(--floating-surface);
+        border: 1px solid color-mix(in srgb,var(--ink) 16%,var(--paper));
+        box-shadow: inset 0 1px 0 #ffffff0f,0 16px 46px -10px #0009;
+        -webkit-backdrop-filter: blur(22px) saturate(1.12);
+        backdrop-filter: blur(22px) saturate(1.12);
+      }
+      :is(#dialog,#voice-sheet)::backdrop { background: #07090e80; }
+      .dialog-heading { background: var(--elevated); }
+
+      @media (max-width:720px) {
+        /* The compact dock transmits scrolling content through a thin tint.
+           Larger reading surfaces keep the denser floating-surface material. */
+        --dock-glass: var(--elevated);
+        @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+          --dock-glass: color-mix(in srgb,var(--elevated) 35%,transparent);
+        }
+        .phone-track, .dock-mic {
+          background: radial-gradient(ellipse at 22% -35%,#ffffff22,transparent 54%),
+            linear-gradient(171deg,transparent 63%,color-mix(in srgb,var(--brand) 7%,transparent)),
+            var(--dock-glass);
+          background-clip: border-box;
+          box-shadow: 0 3px 6px -3px #0009,0 10px 22px -8px #0009;
+          -webkit-backdrop-filter: blur(2.5px) brightness(.74) saturate(1.25);
+          backdrop-filter: var(--refraction,brightness(1)) blur(2.5px) brightness(.74) saturate(1.25);
+        }
+        .dock-mic { border-color: transparent; }
+        .phone-track::before, .dock-mic::before {
+          inset: -1px;
+          padding: 1px;
+          background: conic-gradient(from -45deg,#ffffff39,#ffffff0c 24%,#ffffff07 49%,#ffffff26 64%,#ffffff0c 81%,#ffffff39);
+        }
+        .phone-track::before { inset: -4px; }
+        .tab-lens {
+          background: radial-gradient(ellipse at 27% -18%,#ffffff28,transparent 55%),
+            linear-gradient(155deg,color-mix(in srgb,var(--brand) 18%,transparent),
+              color-mix(in srgb,var(--brand) 8%,transparent) 72%);
+          border-color: color-mix(in srgb,var(--brand) 22%,var(--elevated));
+          box-shadow: inset 0 1px 0 #ffffff12,0 2px 5px #0003;
+        }
+        .tab-lens i { background: linear-gradient(110deg,transparent 27%,#ffffff16 44%,transparent 62%); }
+        .phone-track a { color: var(--dim); }
+        .phone-track a[aria-current] { color: var(--brand); }
+      }
+    }
+  }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  :root[data-color-mode="dark"] :is(#dialog,#voice-sheet,#daymark-calendar,#navigation,.phone-track,.dock-mic,#focus-island) {
+    background: var(--elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    border: 1px solid var(--control);
+  }
+}
