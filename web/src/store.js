@@ -223,7 +223,8 @@ export function canUndoPip(id) {
   );
 }
 export async function savePipBatch(commands, expectedRevision, id, source = 'pip') {
-  if (!commands.length || commands.length > 42) throw Error('Choose at least one change to save.');
+  if (!commands.length || (source !== 'voice' && commands.length > 42))
+    throw Error('Choose at least one change to save.');
   let before;
   const result = await change((state) => {
     if (state.commands?.includes(id)) return state;

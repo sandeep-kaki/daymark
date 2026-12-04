@@ -5,7 +5,9 @@ const origin='https://daymark.example';
 const limiter={limit:async()=>({success:true})};
 const env={APP_ORIGIN:origin,FIREBASE_PROJECT:'fixture',GROQ_API_KEY:'fixture',PILOT_UIDS:'member',USER_LIMIT:limiter,APP_LIMIT:limiter,PILOT_QUOTA:{idFromName:k=>k,get:()=>({fetch:async()=>new Response(null,{status:204})})}};
 const clear={intent:'create',title:'Read the book',date:'2026-12-03',time:'',priority:true,question:''};
-async function run({text='Read today as my priority',mode='task',uid='member',type='audio/webm',status=200,parsed=clear,size=8,segments}={}) {
+const list=(...tasks)=>({kind:'tasks',tasks,journalBody:'',question:''});
+const journal=(journalBody)=>({kind:'journal',tasks:[],journalBody,question:''});
+async function run({text='Read today as my priority',mode='task',uid='member',type='audio/webm',status=200,parsed=list(clear),size=8,segments,finish='stop'}={}) {
   const calls=[];
   const handle=handler({verify:async()=>uid,call:async(url,options)=>{
     calls.push(url);
@@ -13,7 +15,11 @@ async function run({text='Read today as my priority',mode='task',uid='member',ty
       assert.equal(options.body.get('file').size,size);
       return Response.json({text,segments},{status});
     }
-    return Response.json({choices:[{message:{content:JSON.stringify(parsed)}}]});
+    const request=JSON.parse(options.body);
+    assert.equal(request.model,'openai/gpt-oss-120b');
+    assert.equal(request.response_format.json_schema.strict,true);
+    assert.equal(JSON.parse(request.messages[1].content).transcript,text);
+    return Response.json({choices:[{finish_reason:finish,message:{content:JSON.stringify(parsed)}}]});
   }});
   const response=await handle(new Request('https://worker.example/voice?day=2026-12-03&mode='+mode,{
     method:'POST',headers:{Origin:origin,Authorization:'Bearer fixture','Content-Type':type},body:new Uint8Array(size)
@@ -25,32 +31,44 @@ test('voice protects the model calls with membership, media validation and a bou
     const r=await run(args);assert.equal(r.status,status);assert.equal(r.calls,0);
   }
 });
-test('voice resolves one priority and uses just transcription for journal and simple commands',async()=>{
+test('voice resolves one priority and uses just transcription for explicit journal entries',async()=>{
   assert.deepEqual((await run()).data.proposal,clear);
   const j=await run({text:'Journal entry. I must read tomorrow.'});
   assert.equal(j.calls,1);assert.deepEqual(j.data,{mode:'journal',transcript:'I must read tomorrow.'});
-  const plain=await run({text:'Add a task Read a chapter tomorrow.'});
-  assert.equal(plain.data.proposal.date,'2026-12-04');assert.equal(plain.calls,1);
-  const correction=await run({text:'Friday, actually Saturday.',parsed:{...clear,date:'2026-12-05'}});
+  const plain=await run({text:'Add a task Read a chapter tomorrow.',parsed:list({...clear,date:'2026-12-04'})});
+  assert.equal(plain.data.proposal.date,'2026-12-04');assert.equal(plain.calls,2);
+  const correction=await run({text:'Friday, actually Saturday.',parsed:list({...clear,date:'2026-12-05'})});
   assert.equal(correction.data.proposal.date,'2026-12-05');
 });
 test('preserves the transcript if interpretation is invalid; rejects silence or exhausted transcription quota',async()=>{
   assert.equal((await run({status:429})).status,429);
   assert.equal((await run({segments:[{no_speech_prob:.99}]})).status,422);
-  const invalid=await run({parsed:{...clear,date:'2026-02-31'}});
+  const invalid=await run({parsed:list({...clear,date:'2026-02-31'})});
   assert.equal(invalid.data.proposal,null);assert.ok(invalid.data.transcript);
 });
 test('spoken capture distinguishes a high-priority task from journal dictation',async()=>{
   const text='Hey, I have a high priority task that is Complete the document to send to manager.';
-  const parsed={...clear,title:'Complete the document to send to my manager',journalBody:''};
-  const task=await run({text,parsed,mode:'journal'});
+  const parsed={...clear,title:'Complete the document to send to my manager'};
+  const task=await run({text,parsed:list(parsed),mode:'journal'});
   assert.equal(task.calls,2);assert.equal(task.data.proposal.title,parsed.title);assert.equal(task.data.proposal.priority,true);
   const entry='The meeting went better than I expected.';
   const direct=await run({text:'Save this to my journal: '+entry});
   assert.equal(direct.calls,1);assert.equal(direct.data.transcript,entry);
-  const model=await run({text:'Can you put this in my diary? '+entry,parsed:{...clear,intent:'journal',journalBody:entry}});
+  const model=await run({text:'Can you put this in my diary? '+entry,parsed:journal(entry)});
   assert.deepEqual(model.data,{mode:'journal',transcript:entry});
-  const changed=await run({text:entry,parsed:{...clear,intent:'journal',journalBody:'The meeting was great.'}});
+  const changed=await run({text:entry,parsed:journal('The meeting was great.')});
   assert.equal(changed.data.review,true);assert.equal(changed.data.transcript,entry);
   assert.equal((await run({text:'Journal entry.'})).status,422);
+});
+test('returns the whole ordered list and rejects malformed or truncated batches as a unit',async()=>{
+  const text='We have three tasks. Complete the cases given by the PMC, prepare a mail and send it to the manager applying for leave, and the third task is to build a first prototype.';
+  const tasks=['Complete the cases given by the PMC','Write and send a leave request to the manager','Build a first prototype'].map(title=>({...clear,title,priority:false}));
+  const multiple=await run({text,parsed:list(...tasks)});
+  assert.deepEqual(multiple.data.proposals,tasks);
+  assert.equal(multiple.calls,2);
+  assert.deepEqual((await run({text,mode:'journal',parsed:list(...tasks)})).data.proposals,tasks);
+  for (const args of [{parsed:list(...tasks,{...clear,time:'31:10'})},{parsed:list(...tasks),finish:'length'}]){
+    const result=await run({text,...args});
+    assert.deepEqual(result.data,{mode:'task',transcript:text,proposal:null});
+  }
 });

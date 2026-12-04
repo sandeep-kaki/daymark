@@ -526,9 +526,12 @@ register(['voice'], () =>
   openVoice({
     page: page(),
     saved({ id, journal, operation, message }) {
-      if (!journal) rememberCue(id);
+      if (id && !journal) rememberCue(id);
       render();
-      flash(message, b('Edit', journal ? 'note' : 'edit', id) + b('Undo', 'voice-undo', operation));
+      flash(
+        message,
+        (id ? b('Edit', journal ? 'note' : 'edit', id) : '') + b('Undo', 'voice-undo', operation),
+      );
     },
   }),
 );
