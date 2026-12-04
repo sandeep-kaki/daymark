@@ -1,4 +1,4 @@
-import { emptyState, applyCommand, validateState, elapsedMs, dayKey } from './domain.js';
+import { emptyState, applyCommand, validateState, elapsedMs, dayKey, uid } from './domain.js';
 const DB_NAME = 'daymark-web',
   STORE = 'workspace';
 let database, current, channel;
@@ -147,10 +147,10 @@ function keepSnapshot(tx, state, reason) {
     const req = history.get(key);
     req.onsuccess = () =>
       history.put(
-        [
-          { id: crypto.randomUUID(), day, at: now.toISOString(), reason, state },
-          ...(req.result || []),
-        ].slice(0, 5),
+        [{ id: uid(), day, at: now.toISOString(), reason, state }, ...(req.result || [])].slice(
+          0,
+          5,
+        ),
         key,
       );
   }

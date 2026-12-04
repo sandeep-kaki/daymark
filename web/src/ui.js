@@ -4,6 +4,12 @@ export const esc = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const paths = {
+  sunrise:
+    '<path class="glyph-tone" d="M5.5 16a6.5 6.5 0 1 1 13 0Z"/><path d="M2 16h20M6 20h12M12 2v2M3 6l2 2m14 0 2-2"/>',
+  agenda:
+    '<rect x="3" y="4.5" width="18" height="17" rx="4"/><path class="glyph-tone" d="M3.5 10V8a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v2Z"/><path d="M8 2.5v4m8-4v4m-9 8 1.5 1.5L11 13m2 2h4"/>',
+  notebook:
+    '<path d="M3.5 5q4-2.4 8.5.3 4.5-2.7 8.5-.3v15q-4-2.4-8.5.3-4.5-2.7-8.5-.3Z"/><path d="M12 5.5v15"/><path class="glyph-tone" d="M15 4.2v7l2-1.5 2 1.2V4.2Z"/>',
   mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/>',
   account: '<circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   menu: '<path d="M3 6h18M3 12h14M3 18h18"/>',

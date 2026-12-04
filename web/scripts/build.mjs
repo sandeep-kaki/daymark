@@ -7,7 +7,8 @@ process.chdir(root);
 await mkdir('vendor',{recursive:true});
 await build({entryPoints:['cloud/firebase-entry.js'],outfile:'vendor/firebase.js',bundle:true,format:'esm',minify:true,legalComments:'inline',target:'es2022'});
 const files=['index.html','styles.css','icon.svg','appearance.css','glass.css','src/voice.js','src/appearance.js','src/pip.js','src/pip-model.js','src/pip-assistant.js','src/plan-calendar.js','src/planning.js','src/reminders.js','src/navigation.js','src/glass-optics.js','src/settings.js','src/guide.js','src/forms.js','src/updates.js','src/focus-clock.js','src/focus-notifications.js','src/calendar-overlay.js','icon-180.png','icon-192.png','pip-notification.png','icon-512.png','icon-maskable.png','fonts/dm-sans.ttf','fonts/OFL.txt','manifest.webmanifest','src/app.js','src/cloud.js','src/recovery.js','src/domain.js','src/store.js','src/views.js','src/ui.js','src/sync-model.js','vendor/firebase.js'];
-const output=new URL('../dist/',import.meta.url);
+const preview=process.argv.includes('--expo-preview');
+const output=new URL(preview?'../../expo-preview/dist/':'../dist/',import.meta.url);
 await mkdir(output,{recursive:true});
 for(const f of files){const dest=new URL(f,output);await mkdir(new URL('./',dest),{recursive:true});await cp(f,dest);}
 const config=JSON.parse(process.env.DAYMARK_FIREBASE_CONFIG||await readFile('firebase-config.json','utf8'));
@@ -29,6 +30,7 @@ const js=bundle.outputFiles[0].contents,entry='daymark-'+createHash('sha256').up
 await writeFile(new URL('src/'+entry,output),js);
 for(const [file,exports] of [['store','snapshot,dispatch'],['cloud','account']])await writeFile(new URL('src/'+file+'.js',output),'export {'+exports+"} from './"+entry+"';");
 let html=(await readFile(new URL('index.html',output),'utf8')).replace('./src/app.js','./src/'+entry);
+if(preview)html=html.replace('<head>','<head><meta name="daymark-preview" content="expo">');
 if(process.env.DAYMARK_CALENDAR_ENABLED==='1')html=html.replace('name="daymark-calendar" content="disabled"','name="daymark-calendar" content="enabled"');
 const appCheck=process.env.DAYMARK_APP_CHECK_SITE_KEY||'';
 if(appCheck&&!/^[A-Za-z0-9_-]+$/.test(appCheck))throw Error('Invalid App Check public site key.');
@@ -41,4 +43,5 @@ hash.update(html);hash.update(js);
 for(const f of [...files,'sw.js'])hash.update(await readFile(f));
 const sw=(await readFile('sw.js','utf8')).replace("'v2.0.0'",JSON.stringify(hash.digest('hex').slice(0,20))).replace(/'\.\/src\/[^']+\.js',?/g,'').replace("const assets=[","const assets=['./src/"+entry+"',");
 await writeFile(new URL('sw.js',output),sw);
-console.log('Built static site in web/dist ('+(config.projectId?'Google sync enabled':'local-only')+').');
+if(preview)await writeFile(new URL('revision.json',output),JSON.stringify({revision:createHash('sha256').update(sw).digest('hex').slice(0,16)}));
+console.log('Built static site in '+(preview?'expo-preview/dist':'web/dist')+' ('+(config.projectId?'Google sync enabled':'local-only')+').');

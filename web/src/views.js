@@ -6,7 +6,7 @@ import { esc as e, button as b, icon, displayDate, empty } from './ui.js';
 export const screens = ['Today', 'Plan', 'Goals', 'Journal', 'Review'];
 export const destinations = ['Today', 'Plan', 'Journal'];
 export const parentPage = (page) => ({ Goals: 'Plan', Review: 'Journal' })[page] || page;
-const symbols = ['sun', 'plan', 'journal'];
+const symbols = ['sunrise', 'agenda', 'notebook'];
 export function navigationLinks(page) {
   return destinations
     .map(

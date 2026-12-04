@@ -1,0 +1,18 @@
+{
+  "name": "daymark-expo-preview",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "node start.cjs"
+  },
+  "dependencies": {
+    "expo": "58.1.1",
+    "expo-constants": "~58.0.16",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1",
+    "serve-static": "^2.2.0"
+  }
+}

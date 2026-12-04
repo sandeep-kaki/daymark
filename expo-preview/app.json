@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Daymark Preview",
+    "slug": "daymark-web-preview",
+    "version": "1.0.0",
+    "platforms": ["android", "ios"]
+  }
+}

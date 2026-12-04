@@ -138,3 +138,39 @@ header,.panel,.morning-panel,dialog,.section-switch,.phone-track,.dock-mic { bac
   .phone-track::before,.dock-mic::before {display:none;}
   .phone-track .tab-lens {background:var(--tint);border:2px solid currentColor;box-shadow:none;}
 }
+
+.glyph-tone { fill: currentColor; fill-opacity: .12; }
+[aria-current] .glyph-tone { fill-opacity: .42; }
+@media (max-width:720px) {
+  .phone-track a { gap: 3px; min-height: 56px; font-size: .73rem; font-weight: 560; line-height: 1.1; }
+  .phone-track a .icon { width: 1.62rem; height: 1.62rem; stroke-width: 1.65; }
+  .phone-track a[aria-current] { font-weight: 730; }
+  .dock-mic .icon { width: 26px; height: 26px; }
+}
+/* Keep the lens at the perimeter and give text and editable fields a stable surface. */
+:is(#dialog,#voice-sheet) { border-radius: 1.6rem; }
+@media (prefers-contrast:no-preference) and (forced-colors:none) {
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    @media not (prefers-reduced-transparency:reduce) {
+      :is(#dialog,#voice-sheet) {
+        background: linear-gradient(138deg, light-dark(#fff8,#ffffff14), transparent 24%),
+          linear-gradient(325deg, color-mix(in srgb,var(--brand) 11%,transparent),transparent 48%),
+          color-mix(in srgb,var(--paper) 86%,transparent);
+        border: 1px solid light-dark(#fff9,#ffffff55);
+        box-shadow: inset 1px 1px 1px light-dark(white,#ffffff66), inset -1px -1px 2px light-dark(#fff9,#ffffff30),
+          0 16px 54px -16px light-dark(#30222960,#000b);
+        -webkit-backdrop-filter: saturate(1.45) blur(18px);
+        backdrop-filter: saturate(1.45) blur(18px);
+      }
+      :is(#dialog,#voice-sheet)::backdrop { background: light-dark(#20192638,#0909107d); }
+      :is(#dialog,#voice-sheet) :is(input:not([type=radio]):not([type=checkbox]),textarea,select) {
+        background-color: var(--paper);
+        box-shadow: inset 0 1px 2px light-dark(#2620330d,#0003);
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #dialog[open] { animation: capture-appear .22s cubic-bezier(.2,.8,.25,1); }
+  @keyframes capture-appear { from { transform: translateY(.6rem) scale(.985); } }
+}

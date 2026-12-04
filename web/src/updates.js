@@ -1,5 +1,6 @@
 export async function installUpdates() {
-  if (!('serviceWorker' in navigator)) return;
+  if (!('serviceWorker' in navigator) || document.querySelector('meta[name="daymark-preview"]'))
+    return;
   const registration = await navigator.serviceWorker.register('./sw.js', {
     updateViaCache: 'none',
   });
@@ -18,6 +19,13 @@ export async function installUpdates() {
     worker?.addEventListener('statechange', ready);
   }
   registration.addEventListener('updatefound', () => observe(registration.installing));
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastCheck >= 60_000) {
+      lastCheck = Date.now();
+      registration.update().catch(() => {});
+    }
+  });
   observe(registration.installing);
   ready();
 }
