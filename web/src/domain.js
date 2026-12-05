@@ -753,6 +753,7 @@ export function applyCommand(input, command, now = new Date()) {
         convertedTaskId: old?.convertedTaskId || '',
       };
       note.revision = (old?.revision || 0) + 1;
+      if (c.voiceTranscript) note.voiceTranscript = text(c.voiceTranscript, 8000);
       if (old) Object.assign(old, note);
       else s.notes.push(note);
       break;
@@ -1042,6 +1043,7 @@ export function validateState(s) {
       !['entry', 'win', 'lesson', 'idea', 'review'].includes(n.kind) ||
       !str(n.body) ||
       !n.body.trim() ||
+      (n.voiceTranscript !== undefined && !str(n.voiceTranscript, 8000)) ||
       !isDay(n.day) ||
       !link(n.goalId) ||
       !stamp(n.createdAt) ||

@@ -1,7 +1,7 @@
 import { account } from './cloud.js';
 import { dayKey, uid } from './domain.js';
 import { draftPrefix, snapshot, savePipBatch } from './store.js';
-import { field, textarea, esc, icon } from './ui.js';
+import { field, textarea, esc, icon, slideSegment } from './ui.js';
 
 const sheet = document.querySelector('#voice-sheet');
 const button = (name, label, primary = false) =>
@@ -62,14 +62,20 @@ function pauseDetector() {
   }
 }
 
-export function openVoice({ page, saved }) {
+const hints = {
+  task: 'Say one task or a whole list. Pause when you’re done.',
+  journal:
+    'Speak in your own words. Daymark will tidy the grammar and keep your original transcript.',
+  activity: 'Describe what you did. Include the day or time spent if you remember.',
+};
+export function openVoice({ page, saved, initialMode }) {
   if (sheet.open) return;
   const workspace = draftPrefix(),
     operation = uid(),
     day = dayKey();
   const endpoint = document.querySelector('meta[name="daymark-pip-endpoint"]').content;
   const controller = new AbortController();
-  let mode = ['Journal', 'Review'].includes(page) ? 'journal' : 'task';
+  let mode = initialMode || (['Journal', 'Review'].includes(page) ? 'journal' : 'task');
   let recorder,
     detector,
     stream,
@@ -77,6 +83,7 @@ export function openVoice({ page, saved }) {
     cancelled = false,
     busy = false,
     transcript = '',
+    originalWords = '',
     proposal,
     batch,
     pending,
@@ -98,6 +105,7 @@ export function openVoice({ page, saved }) {
     sheet.close();
   }
   function draw(title, content) {
+    const previous = sheet.querySelector('.segment-lens')?.getBoundingClientRect();
     sheet.innerHTML =
       '<div class="voice-head"><h2 id="voice-title">' +
       esc(title) +
@@ -109,10 +117,11 @@ export function openVoice({ page, saved }) {
       content +
       '<p role="alert"></p>';
     sheet.querySelector('input,textarea,button.primary')?.focus();
+    slideSegment(sheet.querySelector('.segment-lens'), previous);
   }
   const modes = () =>
-    '<div class="voice-modes" role="group" aria-label="Capture as">' +
-    ['task', 'journal']
+    '<div class="voice-modes" role="group" aria-label="Capture as"><span aria-hidden="true" class="segment-lens"></span>' +
+    ['task', 'journal', 'activity']
       .map(
         (value) =>
           '<button type="button" data-mode="' +
@@ -120,7 +129,7 @@ export function openVoice({ page, saved }) {
           '" aria-pressed="' +
           (mode === value) +
           '">' +
-          (value === 'task' ? 'Task' : 'Journal') +
+          (value[0].toUpperCase() + value.slice(1)) +
           '</button>',
       )
       .join('') +
@@ -131,27 +140,38 @@ export function openVoice({ page, saved }) {
     const fields =
       mode === 'journal'
         ? textarea('Your entry', 'body', transcript, 'required maxlength="20000"')
-        : field(
-            'Task',
-            'title',
-            proposal?.intent === 'review' ? '' : proposal?.title || '',
-            'text',
-            'required maxlength="180"',
-          ) +
-          field('Day', 'date', proposal?.date || day, 'date', 'required') +
-          field('Time (optional)', 'time', proposal?.time || '', 'time') +
-          '<label><input type="checkbox" name="priority" ' +
-          (proposal?.priority ? 'checked' : '') +
-          '> Daily priority</label>';
+        : mode === 'activity'
+          ? field('What did you do?', 'title', '', 'text', 'required maxlength="180"') +
+            field('Day of the work', 'day', day, 'date', 'required') +
+            field('Minutes (optional)', 'minutes', '', 'number', 'min="1" max="1440"') +
+            textarea('Details', 'detail', transcript.slice(0, 2000), 'maxlength="2000"')
+          : field(
+              'Task',
+              'title',
+              proposal?.intent === 'review' ? '' : proposal?.title || '',
+              'text',
+              'required maxlength="180"',
+            ) +
+            field('Day', 'date', proposal?.date || day, 'date', 'required') +
+            field('Time (optional)', 'time', proposal?.time || '', 'time') +
+            '<label><input type="checkbox" name="priority" ' +
+            (proposal?.priority ? 'checked' : '') +
+            '> Daily priority</label>';
     draw(
-      mode === 'journal' ? 'Journal dictation' : 'Review task',
+      mode === 'journal'
+        ? 'Journal dictation'
+        : mode === 'activity'
+          ? 'Review activity'
+          : 'Review task',
       copy +
         modes() +
-        (transcript && mode === 'task' ? '<blockquote>' + esc(transcript) + '</blockquote>' : '') +
+        (transcript && mode !== 'journal'
+          ? '<blockquote>' + esc(transcript) + '</blockquote>'
+          : '') +
         '<form>' +
         fields +
         '<div class="actions"><button class="primary" type="submit">' +
-        (mode === 'journal' ? 'Save entry' : 'Save task') +
+        (mode === 'journal' ? 'Save entry' : mode === 'activity' ? 'Log activity' : 'Save task') +
         '</button></div></form>',
     );
   }
@@ -161,6 +181,16 @@ export function openVoice({ page, saved }) {
     try {
       if (!Array.isArray(commands)) commands = [commands];
       const next = await savePipBatch(commands, revision, operation, 'voice');
+      if (commands[0].type === 'work.log') {
+        busy = false;
+        sheet.close();
+        saved({
+          operation,
+          message:
+            commands.length === 1 ? 'Activity logged' : commands.length + ' activities logged',
+        });
+        return;
+      }
       if (batch) {
         const created = commands.filter((c) => c.type === 'task.save').length;
         const updated = commands.length - created;
@@ -190,7 +220,7 @@ export function openVoice({ page, saved }) {
         operation,
         message: journal
           ? 'Journal entry saved'
-          : item.title + ' · ' + item.date + (item.priority ? ' · Daily priority' : ''),
+          : (command.type === 'task.priority' ? 'Priority set' : 'Task added') + ' · ' + item.title,
       });
     } catch (err) {
       busy = false;
@@ -371,11 +401,25 @@ export function openVoice({ page, saved }) {
       const data = await res.json();
       if (!active()) return;
       transcript = data.transcript;
+      originalWords = transcript;
       mode = data.mode;
       proposal = data.proposal;
       if (mode === 'task' && Array.isArray(data.proposals) && data.proposals.length > 1) {
         batch = data.proposals;
         await saveList();
+      } else if (mode === 'activity' && !data.review && data.activities?.length) {
+        await commit(
+          data.activities.map(({ title, day, minutes, start, end, detail }) => ({
+            type: 'work.log',
+            title,
+            day,
+            minutes,
+            start,
+            end,
+            detail,
+          })),
+          snapshot().revision,
+        );
       } else if (
         mode === 'journal' &&
         !data.review &&
@@ -383,14 +427,22 @@ export function openVoice({ page, saved }) {
         transcript.trim()
       )
         await commit(
-          { type: 'note.save', kind: 'entry', day, body: transcript },
+          {
+            type: 'note.save',
+            kind: 'entry',
+            day,
+            body: data.body || transcript,
+            voiceTranscript: transcript,
+          },
           snapshot().revision,
         );
-      else if (mode === 'journal' || !proposal || proposal.intent === 'review' || proposal.question)
+      else if (mode !== 'task' || !proposal || proposal.intent === 'review' || proposal.question)
         editor(
           data.question ||
             proposal?.question ||
-            (mode === 'task' ? 'No tasks saved. Try recording again or enter a task below.' : ''),
+            (mode === 'task'
+              ? 'No tasks saved. Try recording again or enter a task below.'
+              : 'Please review your words before saving.'),
         );
       else await task(proposal);
     } catch (err) {
@@ -449,9 +501,7 @@ export function openVoice({ page, saved }) {
         'Listening',
         modes() +
           '<p class="voice-copy" data-record-hint>' +
-          (mode === 'journal'
-            ? 'Dictate your entry. Pause when you’re done.'
-            : 'Say one task or a whole list. Pause when you’re done.') +
+          hints[mode] +
           '</p><div class="voice-clock"><time>0:00</time></div><div class="actions">' +
           button('finish', 'Finish', true) +
           button('cancel', 'Cancel') +
@@ -493,10 +543,21 @@ export function openVoice({ page, saved }) {
       });
       if (commands.length) await commit(commands, expected);
       else cancel();
+    } else if (mode === 'activity') {
+      await commit(
+        {
+          type: 'work.log',
+          title: d.get('title'),
+          day: d.get('day'),
+          minutes: d.get('minutes'),
+          detail: d.get('detail'),
+        },
+        snapshot().revision,
+      );
     } else if (mode === 'journal') {
       transcript = String(d.get('body')).trim();
       await commit(
-        { type: 'note.save', kind: 'entry', day, body: transcript },
+        { type: 'note.save', kind: 'entry', day, body: transcript, voiceTranscript: originalWords },
         snapshot().revision,
       );
     } else {
@@ -524,10 +585,7 @@ export function openVoice({ page, saved }) {
       if (recorder?.state === 'recording') {
         for (const choice of sheet.querySelectorAll('[data-mode]'))
           choice.setAttribute('aria-pressed', String(choice.dataset.mode === mode));
-        sheet.querySelector('[data-record-hint]').textContent =
-          mode === 'journal'
-            ? 'Dictate your entry. Pause when you’re done.'
-            : 'Say one task or a whole list. Pause when you’re done.';
+        sheet.querySelector('[data-record-hint]').textContent = hints[mode];
       } else editor();
       return;
     }
@@ -573,7 +631,7 @@ export function openVoice({ page, saved }) {
   else
     draw(
       'Speak to Daymark',
-      '<p class="voice-copy">Groq transcribes your English speech and interprets requests. Pause to finish. Clear tasks and journal entries save automatically. You can edit or undo them.</p><div class="actions">' +
+      '<p class="voice-copy">Groq transcribes your speech into tasks, journal entries or activity logs. Journal entries get a grammar edit and keep the original transcript. Pause to save. You can undo a recording.</p><div class="actions">' +
         button('record', 'Allow and record', true) +
         button('type', 'Type instead') +
         '</div>',

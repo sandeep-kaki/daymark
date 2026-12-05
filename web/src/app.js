@@ -45,7 +45,16 @@ import {
   exportWorkspace,
 } from './store.js';
 import { dayKey, addDays, emptyState, parseBackup, elapsedMs, uid, editTarget } from './domain.js';
-import { field, textarea, select, button as b, icon, esc as e, goalSelect } from './ui.js';
+import {
+  field,
+  textarea,
+  select,
+  button as b,
+  icon,
+  esc as e,
+  goalSelect,
+  slideSegment,
+} from './ui.js';
 import { applyAppearance, setAppearance, toggleMode } from './appearance.js';
 import { pipLine } from './pip.js';
 import { installCalendar } from './plan-calendar.js';
@@ -211,6 +220,9 @@ function render() {
           ? journal(visible, limits)
           : review(visible, reviewDay, period, limits);
   const navHadFocus = !!document.activeElement?.closest('.desktop-nav');
+  const oldSections = root.querySelector('.section-switch');
+  const sectionFocused = oldSections?.contains(document.activeElement);
+  const lastLens = oldSections?.querySelector('.segment-lens').getBoundingClientRect();
   const expanded =
     lastPage === p
       ? [...root.querySelectorAll('details[data-module][open]')].map((el) => el.dataset.module)
@@ -220,6 +232,16 @@ function render() {
     body + (p === 'Today' && offset === 0 ? guideInvitation() + backupNudge() : ''),
   );
   const newPet = root.querySelector('.pip');
+  const newSections = root.querySelector('.section-switch');
+  if (
+    oldSections &&
+    newSections &&
+    oldSections.getAttribute('aria-label') === newSections.getAttribute('aria-label')
+  ) {
+    const lens = newSections.querySelector('.segment-lens');
+    slideSegment(lens, lastLens);
+    if (sectionFocused) newSections.querySelector('[aria-current]')?.focus({ preventScroll: true });
+  }
   if (oldPet && newPet) newPet.replaceWith(oldPet);
   if (focused) {
     const elements = [...root.querySelectorAll('[data-action]')];
@@ -287,7 +309,7 @@ function storagePanel() {
 }
 function flash(msg, action = '') {
   clearTimeout(timeout);
-  toast.innerHTML = e(msg) + action;
+  toast.innerHTML = '<span>' + e(msg) + '</span>' + action;
   toast.classList.add('visible');
   timeout = setTimeout(() => toast.classList.remove('visible'), 6500);
 }
@@ -522,9 +544,10 @@ function savedAction() {
   close();
   flash('Saved');
 }
-register(['voice'], () =>
+register(['voice'], (id) =>
   openVoice({
     page: page(),
+    initialMode: id === 'activity' ? 'activity' : undefined,
     saved({ id, journal, operation, message }) {
       if (id && !journal) rememberCue(id);
       render();

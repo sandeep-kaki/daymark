@@ -258,8 +258,8 @@ header,#navigation .line { -webkit-user-select:none;user-select:none; }
  --control-halo:0 0 0 1px color-mix(in srgb,var(--halo-color) 24%,transparent),0 0 9px 1px color-mix(in srgb,var(--halo-color) 13%,transparent);
 }
 @media (hover:hover) and (pointer:fine) {
- :is(button:enabled,a[href]:not(:where(nav a)),summary,select:enabled,textarea:enabled,input:enabled):hover,
- .appearance-group label:hover,.quick-task:has(input:hover) { box-shadow:var(--control-halo); }
+ button:enabled:not(.item,.quiet,.task-check,[data-mode]):hover,
+ .appearance-group label:hover { box-shadow:var(--control-halo); }
  .quick-task input:hover,.appearance-group input:hover { box-shadow:none; }
  .appearance-group label:has(:checked):hover { box-shadow:inset 0 0 0 1px var(--brand),var(--control-halo); }
  .quick-task:focus-within { border-color:var(--brand); }

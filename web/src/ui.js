@@ -44,6 +44,18 @@ const paths = {
 };
 export const icon = (name, cls = '') =>
   `<svg class="icon ${esc(cls)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${name === 'search' ? '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>' : paths[name] || paths.spark}</svg>`;
+export function slideSegment(lens, previous) {
+  if (!lens || !previous || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const delta = previous.left - lens.getBoundingClientRect().left;
+  if (Math.abs(delta) > 1)
+    lens.animate(
+      [
+        { translate: delta + 'px', scale: '1.06 .97' },
+        { translate: '0px', scale: '1' },
+      ],
+      { duration: 310, easing: 'cubic-bezier(.2,.8,.25,1)' },
+    );
+}
 export function button(label, action, id = '', classes = 'button secondary', symbol = '') {
   return `<button type="button" class="${esc(classes)}" data-action="${esc(action)}" ${id ? `data-id="${esc(id)}"` : ''}>${symbol ? icon(symbol) : ''}${esc(label)}</button>`;
 }

@@ -22,7 +22,7 @@ export function shell(page, body) {
   const sections = siblings.length
     ? '<nav class="section-switch" aria-label="' +
       family +
-      ' sections">' +
+      ' sections"><span class="segment-lens" aria-hidden="true"></span>' +
       siblings
         .map(
           (name) =>
@@ -62,7 +62,8 @@ const fold = (name, content) =>
   `<details class="module-fold" data-module="${e(name)}"><summary>${e(name)}</summary><div class="module-body">${content}</div></details>`;
 const muted = (s) => `<p class="muted">${e(s)}</p>`;
 export function taskRow(t) {
-  return `<div class="row"><button class="circle" data-action="${t.archived ? 'edit' : t.status === 'done' ? 'reopen' : 'complete'}" data-id="${e(t.id)}" aria-label="${e((t.status === 'done' ? 'Reopen ' : 'Complete ') + t.title)}">${t.status === 'done' ? icon('check') : '○'}</button><button class="item" data-action="edit" data-id="${e(t.id)}"><strong>${e(t.title)}</strong><small>${e([t.archived ? 'Archived' : t.status === 'partial' ? 'Partial progress' : t.status === 'done' ? (t.handledByOther ? 'Handled by someone else' : 'Completed') : t.date ? displayDate(t.date) : 'Inbox', t.time, t.estimate ? t.estimate + ' min estimated' : ''].filter(Boolean).join(' · '))}</small></button></div>`;
+  const done = t.status === 'done';
+  return `<div class="row checklist-row"><button class="task-check" ${t.archived ? '' : `role="checkbox" aria-checked="${done}"`} data-action="${t.archived ? 'edit' : done ? 'reopen' : 'complete'}" data-id="${e(t.id)}" aria-label="${e((t.archived ? 'Edit ' : done ? 'Reopen ' : 'Complete ') + t.title)}"><span aria-hidden="true">${done ? icon('check') : ''}</span></button><button class="item" data-action="edit" data-id="${e(t.id)}"><strong>${e(t.title)}</strong><small>${e([t.archived ? 'Archived' : t.status === 'partial' ? 'Partial progress' : done ? (t.handledByOther ? 'Handled by someone else' : 'Completed') : t.date ? displayDate(t.date) : 'Inbox', t.time, t.estimate ? t.estimate + ' min estimated' : ''].filter(Boolean).join(' · '))}</small></button></div>`;
 }
 function routines(s, day, manage) {
   return (
@@ -353,7 +354,13 @@ function fact(a) {
   return `<div class="record"><small>${e(displayDate(a.day))} · ${e(a.kind)}${a.rollupIds?.length ? ' ×' + a.rollupIds.length : ''}</small><strong>${e(a.label)}</strong>${a.detail ? muted(a.detail) : ''}${a.from !== undefined ? muted((a.from || 'Inbox') + ' → ' + (a.to || 'Inbox')) : ''}${a.original ? muted('Previous scope · ' + a.original + ' ' + (a.previousDefinition || '')) : ''}${a.minutes ? muted(a.minutes + ' min worked') : ''}</div>`;
 }
 function note(n) {
-  return `<div class="record"><small>${e(displayDate(n.day))} · ${e(n.kind)}</small><p>${e(n.body)}</p><div class="actions">${b('Edit', 'note', n.id)}${n.kind === 'lesson' ? b('Practise this lesson', 'pip-lesson', n.id) : ''}${!n.convertedTaskId ? b('Create follow-up', 'follow', n.id) : ''}</div></div>`;
+  const original =
+    n.voiceTranscript && n.voiceTranscript !== n.body
+      ? '<details><summary>Original dictation</summary><p>' +
+        e(n.voiceTranscript) +
+        '</p></details>'
+      : '';
+  return `<div class="record"><small>${e(displayDate(n.day))} · ${e(n.kind)}</small><p>${e(n.body)}</p>${original}<div class="actions">${b('Edit', 'note', n.id)}${n.kind === 'lesson' ? b('Practise this lesson', 'pip-lesson', n.id) : ''}${!n.convertedTaskId ? b('Create follow-up', 'follow', n.id) : ''}</div></div>`;
 }
 function grouped(items, render, limit, key) {
   const sorted = [...items].reverse().sort((a, b) => b.day.localeCompare(a.day));
@@ -404,7 +411,10 @@ export function journal(s, limits) {
             grouped(s.activities, fact, limits.activities, 'activities'),
           )
         : '',
-      b('Log work', 'work'),
+      '<div class="actions">' +
+        b('Log work', 'work') +
+        b('Dictate activity', 'voice', 'activity', 'quiet', 'mic') +
+        '</div>',
     )
   );
 }

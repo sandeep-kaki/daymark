@@ -222,7 +222,7 @@ const {spawn}=require('node:child_process');const assert=require('node:assert/st
  await roomButton('Finish session').click();
  await island.waitFor({state:'hidden'});
  await appearancePage.waitForFunction(async()=>!(await (await navigator.serviceWorker.ready).getNotifications()).length);
- await tap('Complete Call Maya about Friday');
+ await appearancePage.getByRole('checkbox',{name:'Complete Call Maya about Friday',exact:true}).click();
  await appearancePage.getByText('What helped you finish this one?').waitFor();
  await tap('Write a reflection');await appearancePage.getByLabel('Your entry',{exact:true}).fill('Calling first helped.');
  await tap('Save entry');await appearancePage.locator('#dialog').waitFor({state:'hidden'});
